@@ -26,6 +26,8 @@ const STANDARD_FIELDS = [
   { key: "name", label: "Full name", type: "text", required: true },
   { key: "mobile", label: "Mobile number", type: "phone", required: true },
   { key: "email", label: "Email address", type: "email", required: true },
+  { key: "liked", label: "What did you like about the app?", type: "textarea", required: false },
+  { key: "changes", label: "What changes should we make?", type: "textarea", required: false },
   { key: "consent", label: "I agree that my details may be used for this campaign and to contact me if I win.", type: "checkbox", required: true },
 ];
 let uid = 0;

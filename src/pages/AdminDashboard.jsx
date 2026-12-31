@@ -22,6 +22,7 @@ import {
   Phone,
   Building,
   Store,
+  Gift,
 } from "lucide-react";
 import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
@@ -219,6 +220,15 @@ export default function AdminDashboard() {
           Admin Dashboard — Pending Approvals
         </h1>
         <div className="flex justify-center sm:justify-end items-center gap-3 order-3 flex-wrap">
+          <motion.button
+            onClick={() => navigate("/admin/campaigns")}
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+            className="flex items-center bg-gradient-to-r from-violet-600 to-purple-600 text-white px-4 py-2 rounded-lg shadow-sm font-semibold transition-all duration-200"
+          >
+            <Gift size={18} className="mr-2" />
+            Campaigns
+          </motion.button>
           <motion.button
             onClick={() => navigate("/admin/properties")}
             whileHover={{ scale: 1.05 }}

@@ -41,6 +41,9 @@ import PromotionsPage from "./pages/PromotionsPage";
 import VendorShopPage from "./pages/VendorShopPage";
 import VendorDashboard from "./pages/VendorDashboard";
 import SmartAppBanner from "./components/SmartAppBanner";
+import CampaignWidgets from "./components/campaign/CampaignWidgets";
+import CampaignPage from "./pages/CampaignPage";
+import AdminCampaigns from "./pages/AdminCampaigns";
 
 
 // ✅ Home component
@@ -71,6 +74,7 @@ export default function App() {
   return (
     <Router>
       <SmartAppBanner />
+      <CampaignWidgets />
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/statenews/:state" element={<LocalNews />} />
@@ -102,6 +106,8 @@ export default function App() {
         <Route path="/add" element={<AdminAddSection />} />
         <Route path="/admin/inquiries" element={<PropertyInquiries />} />
         <Route path="/admin/properties" element={<AllPropertiesAdmin />} />
+        <Route path="/admin/campaigns" element={<AdminCampaigns />} />
+        <Route path="/campaign/:slug" element={<CampaignPage />} />
         <Route path="/create/promotion" element={<CreatePromotion />} />
         <Route path="/" element={<PromotionsPage />} />
         <Route path="/shop/:slug" element={<VendorShopPage />} />

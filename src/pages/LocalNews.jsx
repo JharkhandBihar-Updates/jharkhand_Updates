@@ -11,6 +11,7 @@ import { Clock, Play, ChevronDown } from "lucide-react";
 import { MdVerified } from "react-icons/md";
 import StateNewsLoader from '../components/StateNewsLoader'; // 🔥 IMPORTED
 import AppPromoBanner from '../components/AppPromoBanner'; // 📱 App Promo
+import { newsPath } from "../components/news/newsContent";
 
 // Helper: circular next index
 function getNextIndex(current, total) {
@@ -254,7 +255,7 @@ export default function LocalNews() {
     });
   };
 
-  const handleNewsClick = (id) => navigate(`/statenews/details/${id}`);
+  const handleNewsClick = (news) => navigate(newsPath(news));
 
   // Desktop layout logic
   const getDesktopNewsLayout = () => {
@@ -414,7 +415,7 @@ export default function LocalNews() {
                     <motion.div
                       key={item.data.id || `news-mobile-${i}`}
                       className="relative rounded-3xl overflow-hidden shadow-lg border border-green-100 cursor-pointer group"
-                      onClick={() => handleNewsClick(item.data.id)}
+                      onClick={() => handleNewsClick(item.data)}
                       initial={{ opacity: 0, y: 40 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: i * 0.05 }}
@@ -477,7 +478,7 @@ export default function LocalNews() {
                     <motion.div
                       key={news.id || `big-top-${i}`}
                       className="relative rounded-3xl overflow-hidden shadow-lg border border-green-100 cursor-pointer group"
-                      onClick={() => handleNewsClick(news.id)}
+                      onClick={() => handleNewsClick(news)}
                       initial={{ opacity: 0, y: 40 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: i * 0.05 }}
@@ -535,7 +536,7 @@ export default function LocalNews() {
                     <motion.div
                       key={news.id || `big-more-${i}`}
                       className="relative rounded-3xl overflow-hidden shadow-lg border border-green-100 cursor-pointer group"
-                      onClick={() => handleNewsClick(news.id)}
+                      onClick={() => handleNewsClick(news)}
                       initial={{ opacity: 0, y: 40 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: (bigTop.length + i) * 0.05 }}
@@ -613,7 +614,7 @@ export default function LocalNews() {
                     <motion.div
                       key={news.id || `small-${i}`}
                       className="relative rounded-2xl overflow-hidden shadow-md border border-green-100 cursor-pointer group flex-1"
-                      onClick={() => handleNewsClick(news.id)}
+                      onClick={() => handleNewsClick(news)}
                       initial={{ opacity: 0, y: 40 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: i * 0.05 }}

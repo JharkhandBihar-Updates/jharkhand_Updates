@@ -10,26 +10,29 @@ import {
   FileText,
   Loader2,
   MapPin,
+  Eye,
 } from "lucide-react";
 import axios from "axios";
 import { toast } from "react-toastify";
+import NewsBlockEditor, { newBlockId } from "../components/news/NewsBlockEditor";
+import NewsBlocksRenderer from "../components/news/NewsBlocksRenderer";
+import { cleanBlocks, blocksToPlainText, fontFor, omit, API_BASE } from "../components/news/newsContent";
+
+const DRAFT_KEY = "state_news_draft_web_v1";
 
 export default function CreateLocalNewsPost() {
   const navigate = useNavigate();
-  const editorRef = useRef(null);
   const [formData, setFormData] = useState({
     title: "",
-    content: "",
     stateName: "", // Only "Jharkhand" or "Bihar"
     media: [],
     mediaPreviews: [],
   });
+  const [blocks, setBlocks] = useState([{ id: newBlockId(), type: "paragraph", text: "" }]);
+  const [fontStyle, setFontStyle] = useState("default");
+  const [showPreview, setShowPreview] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [activeFormats, setActiveFormats] = useState({
-    bold: false,
-    italic: false,
-    underline: false,
-  });
+  const draftReady = useRef(false);
 
   // Token check with redirect
   useEffect(() => {
@@ -42,30 +45,36 @@ export default function CreateLocalNewsPost() {
 
   const token = localStorage.getItem("accessToken");
 
+  // Draft: offer to restore once, then autosave (uploaded inline images and embeds are kept; cover media is not)
+  useEffect(() => {
+    try {
+      const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
+      const hasText = d && (d.title || (d.blocks || []).some((b) => (b.text || "").trim() || b.url));
+      if (hasText && window.confirm(`Continue your unfinished article${d.title ? `: "${d.title}"` : ""}?`)) {
+        setFormData((prev) => ({ ...prev, title: d.title || "", stateName: d.stateName || "" }));
+        setFontStyle(d.fontStyle || "default");
+        if (d.blocks?.length) setBlocks(d.blocks);
+      } else if (hasText) {
+        localStorage.removeItem(DRAFT_KEY);
+      }
+    } catch {
+      /* ignore a broken draft */
+    }
+    draftReady.current = true;
+  }, []);
+
+  useEffect(() => {
+    if (!draftReady.current) return undefined;
+    const t = setTimeout(() => {
+      const keep = blocks.filter((b) => !b.uploading).map((b) => omit(b, ["localUrl", "uploading"]));
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ title: formData.title, stateName: formData.stateName, fontStyle, blocks: keep }));
+    }, 800);
+    return () => clearTimeout(t);
+  }, [formData.title, formData.stateName, fontStyle, blocks]);
+
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData({ ...formData, [name]: value });
-  };
-
-  const handleEditorChange = () => {
-    if (editorRef.current) {
-      setFormData({ ...formData, content: editorRef.current.innerHTML });
-      updateActiveFormats();
-    }
-  };
-
-  const updateActiveFormats = () => {
-    setActiveFormats({
-      bold: document.queryCommandState('bold'),
-      italic: document.queryCommandState('italic'),
-      underline: document.queryCommandState('underline'),
-    });
-  };
-
-  const applyFormat = (command) => {
-    document.execCommand(command, false, null);
-    editorRef.current?.focus();
-    updateActiveFormats();
   };
 
   const handleMediaUpload = (e) => {
@@ -95,14 +104,20 @@ export default function CreateLocalNewsPost() {
     // Validation
     if (!formData.stateName) return toast.error("Please select a state!");
     if (formData.media.length === 0) return toast.error("Please upload at least one image or video!");
+    if (blocks.some((b) => b.uploading)) return toast.info("An image is still uploading, please wait a moment.");
+    const cleaned = cleanBlocks(blocks);
+    if (!cleaned.some((b) => b.type === "paragraph")) return toast.error("Please write at least one paragraph!");
 
     setLoading(true);
     try {
       // Prepare data for backend
       const newsData = {
-        title: formData.title,
-        content: formData.content,
+        title: formData.title.trim(),
+        content: blocksToPlainText(cleaned),
         stateName: formData.stateName, // "Jharkhand" or "Bihar"
+        fontStyle,
+        contentBlocks: JSON.stringify(cleaned),
+        inlineImagePublicIds: blocks.filter((b) => b.type === "image" && b.publicId).map((b) => b.publicId),
       };
 
       const form = new FormData();
@@ -111,7 +126,7 @@ export default function CreateLocalNewsPost() {
 
       // Call correct API endpoint
       const res = await axios.post(
-        "https://api.jharkhandbiharupdates.com/api/v1/state-news",
+        `${API_BASE}/state-news`,
         form,
         { 
           headers: { 
@@ -122,6 +137,7 @@ export default function CreateLocalNewsPost() {
       );
 
       if (res.data.success) {
+        localStorage.removeItem(DRAFT_KEY);
         toast.success("News posted successfully!");
         // ✅ FIXED - Navigate to correct route
         navigate(`/statenews/${encodeURIComponent(formData.stateName)}`);
@@ -149,7 +165,7 @@ export default function CreateLocalNewsPost() {
       </button>
 
       <motion.div 
-        className="w-full max-w-2xl bg-white/90 backdrop-blur-md p-8 rounded-3xl shadow-xl border border-green-100" 
+        className="w-full max-w-3xl bg-white/90 backdrop-blur-md p-8 rounded-3xl shadow-xl border border-green-100" 
         initial={{ y: 40, opacity: 0 }} 
         animate={{ y: 0, opacity: 1 }} 
         transition={{ type: "spring", stiffness: 100 }}
@@ -162,72 +178,29 @@ export default function CreateLocalNewsPost() {
           {/* Title Input */}
           <div>
             <label className="block font-semibold text-gray-700 mb-1 flex items-center gap-2">
-              <FileText size={18} /> Title
+              <FileText size={18} /> Main Headline
             </label>
-            <input 
-              name="title" 
-              value={formData.title} 
-              onChange={handleChange} 
-              placeholder="Enter news title" 
-              className="w-full border px-4 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-400" 
-              required 
+            <textarea
+              name="title"
+              rows={2}
+              value={formData.title}
+              onChange={handleChange}
+              placeholder="Write a compelling headline..."
+              style={{ fontFamily: fontFor(fontStyle).family }}
+              className="w-full border px-4 py-3 rounded-lg text-xl font-bold resize-none focus:outline-none focus:ring-2 focus:ring-green-400"
+              required
             />
           </div>
 
-          {/* Rich Text Editor */}
+          {/* Rich article body */}
           <div>
-            <label className="block font-semibold text-gray-700 mb-1 flex items-center gap-2">
-              <FileText size={18} /> Description
-            </label>
-            
-            {/* Formatting Toolbar */}
-            <div className="flex gap-2 mb-2 p-2 bg-gray-100 rounded-t-lg border border-gray-300">
-              <button
-                type="button"
-                onClick={() => applyFormat('bold')}
-                className={`px-3 py-2 rounded transition font-bold ${
-                  activeFormats.bold ? 'bg-green-500 text-white' : 'hover:bg-gray-200'
-                }`}
-                title="Bold (Ctrl+B)"
-              >
-                B
-              </button>
-              <button
-                type="button"
-                onClick={() => applyFormat('italic')}
-                className={`px-3 py-2 rounded transition italic ${
-                  activeFormats.italic ? 'bg-green-500 text-white' : 'hover:bg-gray-200'
-                }`}
-                title="Italic (Ctrl+I)"
-              >
-                I
-              </button>
-              <button
-                type="button"
-                onClick={() => applyFormat('underline')}
-                className={`px-3 py-2 rounded transition underline ${
-                  activeFormats.underline ? 'bg-green-500 text-white' : 'hover:bg-gray-200'
-                }`}
-                title="Underline (Ctrl+U)"
-              >
-                U
-              </button>
-            </div>
-
-            {/* Editor */}
-            <div
-              ref={editorRef}
-              contentEditable
-              onInput={handleEditorChange}
-              onMouseUp={updateActiveFormats}
-              onKeyUp={updateActiveFormats}
-              className="w-full border border-gray-300 px-4 py-3 rounded-b-lg focus:outline-none focus:ring-2 focus:ring-green-400 min-h-[250px] overflow-y-auto bg-white"
-              style={{ whiteSpace: 'pre-wrap' }}
-              suppressContentEditableWarning
+            <NewsBlockEditor
+              blocks={blocks}
+              setBlocks={setBlocks}
+              fontStyle={fontStyle}
+              setFontStyle={setFontStyle}
+              token={token}
             />
-            <p className="text-xs text-gray-500 mt-1">
-              Select text and use the formatting buttons above or keyboard shortcuts
-            </p>
           </div>
 
           {/* STATE SELECTION - Only Jharkhand and Bihar */}
@@ -309,6 +282,15 @@ export default function CreateLocalNewsPost() {
             </AnimatePresence>
           </div>
 
+          {/* Preview */}
+          <button
+            type="button"
+            onClick={() => setShowPreview(true)}
+            className="w-full flex justify-center items-center gap-2 py-3 rounded-full border-2 border-green-300 bg-green-50 text-green-800 font-semibold hover:bg-green-100 transition"
+          >
+            <Eye size={18} /> Preview article
+          </button>
+
           {/* Submit Button */}
           <motion.button 
             whileHover={{ scale: 1.05 }} 
@@ -327,6 +309,29 @@ export default function CreateLocalNewsPost() {
           </motion.button>
         </form>
       </motion.div>
+      {/* Preview modal */}
+      {showPreview && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex justify-center overflow-y-auto p-4" onClick={() => setShowPreview(false)}>
+          <div className="w-full max-w-3xl bg-white rounded-3xl shadow-2xl my-6 h-fit" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-6 py-4 border-b">
+              <span className="font-bold text-gray-800 flex items-center gap-2"><Eye size={18} /> Preview</span>
+              <button type="button" onClick={() => setShowPreview(false)} className="text-gray-500 hover:text-gray-800"><XCircle size={22} /></button>
+            </div>
+            <div className="p-6 space-y-5">
+              {formData.mediaPreviews[0]?.type?.startsWith("image") && (
+                <img src={formData.mediaPreviews[0].url} alt="" className="w-full max-h-[420px] object-cover rounded-2xl" />
+              )}
+              <h1 className="text-2xl md:text-3xl font-bold text-gray-900" style={{ fontFamily: fontFor(fontStyle).family }}>
+                {formData.title || "Your headline"}
+              </h1>
+              <NewsBlocksRenderer
+                blocks={cleanBlocks(blocks).length ? cleanBlocks(blocks) : [{ type: "paragraph", text: "Your article will appear here." }]}
+                fontStyle={fontStyle}
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </motion.div>
   );
 }

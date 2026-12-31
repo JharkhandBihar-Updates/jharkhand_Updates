@@ -169,7 +169,7 @@ export default function NotificationPanel({
           return;
         case "LOCAL_NEWS":
         case "NEWS":
-          navigate(`/statenews/${referenceId}`);
+          navigate(`/statenews/details/${referenceId}`);
           return;
         case "PROPERTY":  // ✅ NEW: Added PROPERTY support
           navigate(`/properties/${referenceId}`);

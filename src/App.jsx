@@ -93,6 +93,7 @@ export default function App() {
         <Route path="/jobs/:id" element={<JobDetails />} />
         <Route path="/events/:id" element={<EventDetails />} />
         <Route path="/statenews/details/:id" element={<LocalNewsDetails />} />
+        <Route path="/news/:slug" element={<LocalNewsDetails />} />
         <Route path="/properties/:id" element={<PropertyDetails />} />
         <Route path="/user-dashboard" element={<UserDashboard />} />
         <Route path="/properties" element={<Properties />} />

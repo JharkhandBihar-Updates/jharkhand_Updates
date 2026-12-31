@@ -6,6 +6,7 @@ import { ArrowLeft, History as HistoryIcon, Trash2, Clock, Eye, Loader2 } from '
 import axios from 'axios';
 import { toast } from 'react-toastify';
 import Loader from '../components/Loader';
+import { newsPath } from "./news/newsContent";
 
 export default function History() {
   const navigate = useNavigate();
@@ -253,7 +254,7 @@ export default function History() {
                       <div className="flex gap-3 p-3 md:p-4">
                         {/* Thumbnail */}
                         <a
-                          href={`/statenews/details/${news.id}`}
+                          href={newsPath(news)}
                           className="flex-shrink-0"
                         >
                           {news.imageUrls && news.imageUrls.length > 0 ? (
@@ -272,7 +273,7 @@ export default function History() {
                         {/* Content */}
                         <div className="flex-1 min-w-0 flex flex-col justify-center">
                           <a
-                            href={`/statenews/details/${news.id}`}
+                            href={newsPath(news)}
                             className="block font-bold text-gray-900 hover:text-emerald-700 transition line-clamp-2 text-sm md:text-base mb-2"
                           >
                             {news.title}

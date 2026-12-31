@@ -77,7 +77,7 @@ export default function Sidebar({ sidebarOpen, onClose }) {
 
   const isActive = (path) =>
     path.startsWith("/statenews")
-      ? location.pathname.startsWith("/statenews")
+      ? location.pathname.startsWith("/statenews") || location.pathname.startsWith("/news/")
       : location.pathname === path;
 
   const menuItems = [

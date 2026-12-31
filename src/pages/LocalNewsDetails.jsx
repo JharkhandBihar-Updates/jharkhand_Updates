@@ -29,6 +29,10 @@ import { toast } from "react-toastify";
 import { MdVerified } from "react-icons/md";
 import SmallAdd from "../components/SmallAdd";
 import StateNewsDetailsLoader from '../components/StateNewsDetailsLoader';
+import NewsBlocksRenderer from "../components/news/NewsBlocksRenderer";
+import { parseBlocks, fontFor } from "../components/news/newsContent";
+
+const SITE_URL = "https://jharkhandupdates.com";
 
 // Helper: next index in circular list
 const getNextIndex = (current, total) => {
@@ -143,7 +147,10 @@ const InstagramVideoPlayer = ({ src, isFullscreen = false }) => {
 };
 
 export default function LocalNewsDetails() {
-  const { id } = useParams();
+  // Opened either by SEO URL (/news/:slug) or the older id URL (/statenews/details/:id)
+  const { id: idParam, slug } = useParams();
+  const [id, setId] = useState(idParam || null); // numeric id, known once the article loads
+  const [inlineImage, setInlineImage] = useState(null);
   const navigate = useNavigate();
   const [news, setNews] = useState(null);
   const [comments, setComments] = useState([]);
@@ -355,12 +362,20 @@ useEffect(() => {
       } : {};
       
       const res = await axios.get(
-        `https://api.jharkhandbiharupdates.com/api/v1/state-news/details/${id}`,
+        slug
+          ? `https://api.jharkhandbiharupdates.com/api/v1/state-news/details/slug/${encodeURIComponent(slug)}`
+          : `https://api.jharkhandbiharupdates.com/api/v1/state-news/details/${idParam}`,
         config  // Add config here
       );
       
       if (res.data.success) {
-        setNews(res.data.data);
+        const data = res.data.data;
+        setNews(data);
+        setId(String(data.id));
+        // Old id links are shown under the SEO URL (no reload, no second fetch)
+        if (!slug && data.slug) {
+          window.history.replaceState(window.history.state, "", `/news/${data.slug}`);
+        }
       }
     } catch {
       toast.error('Failed to fetch news details.');
@@ -369,11 +384,12 @@ useEffect(() => {
     }
   };
   fetchNews();
-}, [id]);
+}, [idParam, slug]);
 
 
   // Fetch Comments
   const fetchComments = async () => {
+    if (!id) return;
     try {
       const res = await axios.get(
         `https://api.jharkhandbiharupdates.com/api/v1/comments/state-news/${id}`
@@ -922,12 +938,12 @@ const isFirstMediaVideo = postImage && (
   <meta name="description" content={postDescription} />
   
   {/* ✅ ADD: Canonical URL */}
-  <link rel="canonical" href={window.location.href} />
+  <link rel="canonical" href={news.slug ? `${SITE_URL}/news/${news.slug}` : window.location.href} />
   
   {/* Facebook / Open Graph */}
   <meta property="fb:app_id" content="1234567890" />
   <meta property="og:type" content="article" />
-  <meta property="og:url" content={window.location.href} />
+  <meta property="og:url" content={news.slug ? `${SITE_URL}/news/${news.slug}` : window.location.href} />
   <meta property="og:title" content={news.title} />
   <meta property="og:description" content={postDescription} />
   <meta property="og:site_name" content={window.location.hostname === 'jharkhandupdates.com' ? 'JHARKHAND UPDATES' : 'Jharkhand Updates'} />
@@ -1221,8 +1237,16 @@ const isFirstMediaVideo = postImage && (
             {/* Title & Content */}
             <h1
               className="text-2xl md:text-3xl font-bold text-gray-800"
+              style={news.contentBlocks ? { fontFamily: fontFor(news.fontStyle).family } : undefined}
               dangerouslySetInnerHTML={{ __html: news.title }}
             />
+            {parseBlocks(news.contentBlocks) ? (
+              <NewsBlocksRenderer
+                blocks={parseBlocks(news.contentBlocks)}
+                fontStyle={news.fontStyle}
+                onImageClick={(url) => setInlineImage(url)}
+              />
+            ) : (
             <div className="relative">
               <div
                 className={`text-gray-700 whitespace-pre-line leading-relaxed text-base md:text-lg transition-all duration-500 ${
@@ -1237,6 +1261,14 @@ const isFirstMediaVideo = postImage && (
                 {isExpanded ? "See Less" : "See More"}
               </button>
             </div>
+            )}
+
+            {inlineImage && (
+              <div className="fixed inset-0 z-[60] bg-black/90 flex items-center justify-center p-4 cursor-zoom-out" onClick={() => setInlineImage(null)}>
+                <img src={inlineImage} alt="" className="max-w-full max-h-full object-contain" />
+                <button type="button" className="absolute top-4 right-4 text-white" onClick={() => setInlineImage(null)}><X size={30} /></button>
+              </div>
+            )}
 
             {/* Comments Section */}
             <div className="pt-6 border-t border-gray-200">
